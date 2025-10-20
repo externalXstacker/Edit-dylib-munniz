@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Munniz - Developer dylib’s.</title>
+<style>
+:root{
+  --bg:#070707;
+  --panel:#0f0f10;
+  --muted:#bfc6cc;
+  --accent:#cccccc; /* gray-white accent */
+  --glass: rgba(255,255,255,0.03);
+  --border: rgba(255,255,255,0.06);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Courier New", monospace;
+  --radius:10px;
+  --max-width:1100px;
+  --touch-size:44px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  background: linear-gradient(180deg,var(--bg) 0%, #050505 100%);
+  color:#e6eef6;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  line-height:1.4;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.container{max-width:var(--max-width);margin:0 auto;padding:14px}
+.topbar{border-bottom:1px solid var(--border);background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent);position:sticky;top:0;z-index:20}
+.topbar .container{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px}
+.brand{font-family:var(--mono);font-weight:700;letter-spacing:0.6px;font-size:18px;color:var(--accent);font-style:italic}
+.meta{color:var(--muted);font-size:13px}
+
+/* upload panel */
+.upload-panel{display:flex;gap:12px;align-items:center;margin-top:18px;flex-wrap:wrap}
+.filebox{display:inline-flex;align-items:center;gap:12px;background:var(--panel);padding:12px 14px;border-radius:var(--radius);border:1px solid var(--border);cursor:pointer;min-width:180px}
+.filebox input[type="file"]{display:none}
+#fileLabel{font-family:var(--mono);color:var(--muted);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer}
+.btn.primary{background:linear-gradient(90deg,var(--accent),#f5f5f5);color:#050505;border:0;font-weight:600;box-shadow: 0 6px 18px rgba(255,255,255,0.03)}
+.file-info{padding:8px;color:var(--muted);font-size:13px}
+.hidden{display:none}
+
+/* controls */
+.controls{margin-top:16px;padding:14px;background:var(--glass);border-radius:12px;border:1px solid var(--border)}
+.search-row{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.search-row input{flex:1;min-width:140px;padding:10px;border-radius:8px;background:transparent;border:1px solid var(--border);color:var(--muted)}
+.search-row select{padding:10px;border-radius:8px;background:transparent;border:1px solid var(--border);color:var(--muted)}
+.lists{display:grid;grid-template-columns:1fr 420px;gap:12px}
+.list-col h3,.editor-col h3{margin:0 0 8px 0;font-size:14px;color:var(--muted)}
+.results{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:10px;border-radius:8px;border:1px solid var(--border);max-height:420px;overflow:auto;-webkit-overflow-scrolling:touch}
+.result-item{display:flex;justify-content:space-between;gap:8px;padding:8px;border-radius:6px;align-items:center;font-family:var(--mono);color:#dfe9f5}
+.result-item + .result-item{margin-top:6px}
+.result-item .label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.result-item button{padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;min-height:var(--touch-size)}
+
+/* editor */
+.editor{background:transparent;padding:8px;border-radius:8px}
+.mono{font-family:var(--mono);font-size:13px}
+.text-muted{color:var(--muted);padding:8px;border-radius:6px;border:1px dashed var(--border);margin-top:6px}
+.editor input{width:100%;padding:10px;border-radius:8px;background:transparent;border:1px solid var(--border);color:var(--muted);margin-top:8px}
+.editor-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.log{margin-top:12px;color:var(--muted);font-size:13px;min-height:50px;white-space:pre-wrap}
+
+/* mobile tweaks */
+@media (max-width:900px){
+  .lists{grid-template-columns:1fr}
+  .editor-col{order:2}
+  .filebox{flex:1}
+  .result-item button{padding:10px 12px}
+  .brand{font-size:16px}
+}
+
+/* hover effects */
+.result-item:hover{background:rgba(255,255,255,0.01)}
+
+/* focus visible for accessibility */
+button:focus, input:focus, select:focus {outline:2px solid rgba(255,255,255,0.04); outline-offset:2px}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container">
+      <div class="brand">Munniz - Developer dylib’s.</div>
+      <div class="meta">Painel local — aceita qualquer arquivo</div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="upload-panel container" aria-label="upload panel">
+      <label class="filebox" title="Toque para selecionar arquivo">
+        <input id="fileInput" type="file" accept="*/*" />
+        <span id="fileLabel">Selecionar arquivo</span>
+      </label>
+
+      <button id="btnProcess" class="btn primary" disabled>Processar</button>
+
+      <div id="fileInfo" class="file-info hidden" style="margin-left:auto;text-align:right">
+        <div><strong>Arquivo:</strong> <span id="infoFilename"></span></div>
+        <div><strong>Tamanho:</strong> <span id="infoFilesize"></span></div>
+        <div><strong>Strings totais:</strong> <span id="infoTotals"></span></div>
+      </div>
+    </section>
+
+    <section class="controls container hidden" id="controlsSection" aria-hidden="true">
+      <div class="search-row">
+        <input id="searchInput" placeholder="Procurar nas listas (busca parcial)..." aria-label="buscar" />
+        <select id="listSelect" aria-label="selecionar lista">
+          <option value="functions">Strings de Função / Menu</option>
+          <option value="colors">Cores Detectadas</option>
+          <option value="all">Todas as Strings</option>
+        </select>
+        <button id="btnClear" class="btn">Limpar</button>
+      </div>
+
+      <div class="lists" role="region" aria-live="polite">
+        <div class="list-col">
+          <h3>Resultados</h3>
+          <div id="results" class="results" tabindex="0"></div>
+        </div>
+
+        <div class="editor-col">
+          <h3>Edição</h3>
+          <div class="editor">
+            <div><label>String selecionada</label>
+              <div id="selectedOriginal" class="mono text-muted">Nenhuma selecionada</div>
+            </div>
+
+            <div>
+              <label>Nova string (não pode ser maior que a original em bytes)</label>
+              <input id="newString" placeholder="Digite a nova string" />
+            </div>
+
+            <div class="editor-actions">
+              <button id="btnReplace" class="btn primary" disabled>Substituir</button>
+              <button id="btnDownload" class="btn" disabled>Baixar — Dylib alterada</button>
+            </div>
+
+            <div class="log" id="logArea" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="container footer" style="margin-top:18px;padding:10px;color:var(--muted);font-size:13px;text-align:center">
+      Backup sempre. O painel roda localmente no seu navegador; nada é enviado.
+    </footer>
+  </main>
+
+<script>
+/*
+ Single-file local panel that accepts any file.
+ - Accepts any file via input accept="*/*".
+ - Parses bytes, extracts printable ASCII/UTF-8 runs (>=3 chars).
+ - Detects hex colors (#RRGGBB or #RRGGBBAA) and numeric RGBA-like patterns.
+ - Filters "function" strings by keywords.
+ - Allows safe replacement where new bytes <= old bytes; pads with NULs.
+ - Downloads modified file as "Dylib alterada" + original extension (if any).
+ - Mobile-friendly and focused on robustness.
+*/
+
+// state
+let originalBuffer = null; // ArrayBuffer
+let workingBuffer = null; // Uint8Array
+let originalFilename = "";
+let originalExtension = "";
+let lists = { functions: [], colors: [], all: [] };
+let selected = { original: null };
+
+const MAX_STRING_LENGTH = 100;
+const KEYWORDS = ["aim","recoil","menu","on","off","god","esp","wall","hack","toggle","fly","speed","jump","mod","button","active","trigger","visual","option","fire","auto","assist"];
+
+const el = id => document.getElementById(id);
+
+function humanFileSize(bytes) {
+  if (bytes === 0) return "0 B";
+  const units = ['B','KB','MB','GB','TB'];
+  const i = Math.floor(Math.log(bytes)/Math.log(1024));
+  return (bytes/Math.pow(1024,i)).toFixed(i?1:0) + ' ' + units[i];
+}
+
+// Extract printable runs from a Uint8Array
+function bytesToPrintableStrings(u8) {
+  const results = [];
+  let i = 0, len = u8.length;
+  while (i < len) {
+    if (u8[i] >= 0x20 && u8[i] <= 0x7E) {
+      let j = i;
+      while (j < len && u8[j] >= 0x20 && u8[j] <= 0x7E) j++;
+      const runLen = j - i;
+      if (runLen >= 3) {
+        const slice = u8.slice(i, j);
+        // decode as UTF-8, ignoring errors
+        let str = new TextDecoder('utf-8', {fatal:false}).decode(slice);
+        str = str.trim();
+        if (str.length >= 3 && str.length <= MAX_STRING_LENGTH) {
+          results.push({text: str, start: i, end: j});
+        }
+      }
+      i = j;
+    } else {
+      i++;
+    }
+  }
+  return results;
+}
+
+function detectColors(runs) {
+  const colors = [];
+  const hexRe = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+  const rgbaRe = /^(\d{1,3}\.\d{1,3},){3}\d{1,3}\.\d{1,3}$/;
+  for (const r of runs) {
+    if (hexRe.test(r.text) || rgbaRe.test(r.text)) colors.push(r.text);
+  }
+  return Array.from(new Set(colors));
+}
+
+function filterFunctions(runs) {
+  const out = [];
+  for (const r of runs) {
+    const low = r.text.toLowerCase();
+    if (r.text.length >= 3 && r.text.length <= MAX_STRING_LENGTH) {
+      if (KEYWORDS.some(k => low.includes(k))) out.push(r.text);
+    }
+  }
+  // dedupe preserving order
+  const seen = new Set();
+  const uniq = [];
+  for (const it of out) {
+    if (!seen.has(it)) { seen.add(it); uniq.push(it); }
+  }
+  return uniq;
+}
+
+// Render list to UI
+function renderList(filter="") {
+  const key = el("listSelect").value;
+  const arr = lists[key] || [];
+  const q = (filter || "").toLowerCase();
+  const results = el("results");
+  results.innerHTML = "";
+  if (!arr.length) {
+    results.innerHTML = "<div class='text-muted'>Nenhum item encontrado nesta lista.</div>";
+    return;
+  }
+  arr.forEach((it, idx) => {
+    if (q && !it.toLowerCase().includes(q)) return;
+    const div = document.createElement("div");
+    div.className = "result-item";
+    const label = document.createElement("div");
+    label.className = "label mono";
+    label.textContent = it;
+    const btn = document.createElement("button");
+    btn.textContent = "Selecionar";
+    btn.addEventListener("click", () => {
+      selected.original = it;
+      el("selectedOriginal").textContent = it;
+      el("btnReplace").disabled = false;
+    });
+    div.appendChild(label);
+    div.appendChild(btn);
+    results.appendChild(div);
+  });
+}
+
+// Find first occurrence of byte sequence in workingBuffer (Uint8Array)
+function indexOfBytes(buffer, needle) {
+  if (!buffer || !needle || needle.length === 0 || needle.length > buffer.length) return -1;
+  // naive search but efficient enough in JS for reasonable file sizes
+  outer: for (let i = 0; i <= buffer.length - needle.length; i++) {
+    for (let j = 0; j < needle.length; j++) {
+      if (buffer[i+j] !== needle[j]) continue outer;
+    }
+    return i;
+  }
+  return -1;
+}
+
+// Safe replace: only replace first occurrence, pad with zeros if new shorter
+function replaceSafe(oldStr, newStr) {
+  if (!workingBuffer) return {success:false, message:"Arquivo não carregado."};
+  const enc = new TextEncoder();
+  const oldBytes = enc.encode(oldStr);
+  const newBytes = enc.encode(newStr);
+  if (newBytes.length > oldBytes.length) return {success:false, message:"Nova string maior que a original (em bytes)."};
+  const idx = indexOfBytes(workingBuffer, oldBytes);
+  if (idx === -1) return {success:false, message:"String original não encontrada nos bytes (pode ter sido alterada)."};
+  // create copy
+  const copy = new Uint8Array(workingBuffer);
+  // write new bytes and pad with 0x00
+  copy.set(newBytes, idx);
+  if (newBytes.length < oldBytes.length) {
+    copy.fill(0x00, idx + newBytes.length, idx + oldBytes.length);
+  }
+  workingBuffer = copy;
+  return {success:true, message:"Substituição realizada."};
+}
+
+// Prepare download filename: "Dylib alterada" + original extension if any
+function buildDownloadName() {
+  let ext = originalExtension || "";
+  if (ext && !ext.startsWith('.')) ext = '.' + ext;
+  if (!ext) ext = '.bin';
+  return 'Dylib alterada' + ext;
+}
+
+function downloadModified() {
+  if (!workingBuffer) { alert("Nenhum arquivo para baixar."); return; }
+  const blob = new Blob([workingBuffer], {type: "application/octet-stream"});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = buildDownloadName();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+}
+
+// Logging helper
+function log(msg) {
+  const now = new Date().toLocaleTimeString();
+  const area = el("logArea");
+  area.textContent = `[${now}] ${msg}\n` + area.textContent;
+}
+
+// Wiring UI
+document.addEventListener('DOMContentLoaded', () => {
+  const fileInput = el('fileInput');
+  const fileLabel = el('fileLabel');
+  const btnProcess = el('btnProcess');
+  const fileInfo = el('fileInfo');
+  const infoFilename = el('infoFilename');
+  const infoFilesize = el('infoFilesize');
+  const infoTotals = el('infoTotals');
+  const controlsSection = el('controlsSection');
+  const searchInput = el('searchInput');
+  const listSelect = el('listSelect');
+  const btnClear = el('btnClear');
+  const btnReplace = el('btnReplace');
+  const btnDownload = el('btnDownload');
+  const newStringInput = el('newString');
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files && fileInput.files.length > 0) {
+      const f = fileInput.files[0];
+      fileLabel.textContent = f.name;
+      btnProcess.disabled = false;
+    } else {
+      fileLabel.textContent = 'Selecionar arquivo';
+      btnProcess.disabled = true;
+    }
+  });
+
+  btnProcess.addEventListener('click', async () => {
+    if (!fileInput.files || fileInput.files.length === 0) return;
+    const f = fileInput.files[0];
+    originalFilename = f.name || 'arquivo';
+    // capture extension
+    const idx = originalFilename.lastIndexOf('.');
+    originalExtension = idx !== -1 ? originalFilename.slice(idx) : '';
+    try {
+      const ab = await f.arrayBuffer();
+      originalBuffer = ab;
+      workingBuffer = new Uint8Array(ab.slice(0));
+      const runs = bytesToPrintableStrings(workingBuffer);
+      const colors = detectColors(runs);
+      const funcs = filterFunctions(runs);
+      const all = runs.map(r=>r.text);
+      lists = { functions: funcs, colors: colors, all: all };
+      infoFilename.textContent = originalFilename;
+      infoFilesize.textContent = humanFileSize(f.size);
+      infoTotals.textContent = all.length;
+      fileInfo.classList.remove('hidden');
+      controlsSection.classList.remove('hidden');
+      el('controlsSection').removeAttribute('aria-hidden');
+      renderList();
+      log('Arquivo processado. Itens carregados.');
+      // improve mobile: focus results for easier touch
+      setTimeout(()=> el('results').focus(), 80);
+    } catch (err) {
+      console.error(err);
+      alert('Erro ao ler arquivo: ' + (err && err.message ? err.message : 'erro desconhecido'));
+    }
+  });
+
+  listSelect.addEventListener('change', ()=> renderList(searchInput.value));
+  searchInput.addEventListener('input', ()=> renderList(searchInput.value));
+  btnClear.addEventListener('click', ()=> { searchInput.value = ''; renderList(); });
+
+  btnReplace.addEventListener('click', ()=> {
+    const oldVal = selected.original;
+    const newVal = newStringInput.value || '';
+    if (!oldVal) { alert('Selecione uma string primeiro.'); return; }
+    const enc = new TextEncoder();
+    if (enc.encode(newVal).length > enc.encode(oldVal).length) { alert('A nova string não pode ser maior que a original (em bytes).'); return; }
+    const res = replaceSafe(oldVal, newVal);
+    if (!res.success) {
+      alert(res.message);
+      log('Falha na substituição: ' + res.message);
+      return;
+    }
+    log(`Substituído: ${oldVal} → ${newVal}`);
+    // update in-memory lists
+    const key = listSelect.value;
+    const idx = lists[key].indexOf(oldVal);
+    if (idx !== -1) lists[key][idx] = newVal;
+    // update 'all' list as well
+    const allIdx = lists.all.indexOf(oldVal);
+    if (allIdx !== -1) lists.all[allIdx] = newVal;
+    selected.original = null;
+    el('selectedOriginal').textContent = 'Nenhuma selecionada';
+    newStringInput.value = '';
+    btnDownload.disabled = false;
+    renderList(searchInput.value);
+  });
+
+  btnDownload.addEventListener('click', ()=> downloadModified());
+});
+</script>
+</body>
+</html>
